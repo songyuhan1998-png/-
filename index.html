@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>扣子智能对话</title>
+    <script src="https://cdn.tailwindcss.com/3.3.3"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f7fa;
+            overflow: hidden;
+        }
+        
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .chat-header {
+            background-color: #4f46e5;
+            color: white;
+            padding: 1rem;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .message {
+            max-width: 75%;
+            padding: 0.75rem 1rem;
+            border-radius: 1rem;
+            word-wrap: break-word;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        
+        .user-message {
+            align-self: flex-end;
+            background-color: #4f46e5;
+            color: white;
+            border-bottom-right-radius: 0.25rem;
+        }
+        
+        .bot-message {
+            align-self: flex-start;
+            background-color: white;
+            color: #333;
+            border-bottom-left-radius: 0.25rem;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        
+        .input-container {
+            background-color: white;
+            padding: 1rem;
+            box-shadow: 0 -2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .message-input {
+            flex: 1;
+            padding: 0.75rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 2rem;
+            outline: none;
+            resize: none;
+            max-height: 100px;
+        }
+        
+        .send-button {
+            background-color: #4f46e5;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 2.5rem;
+            height: 2.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .send-button:hover {
+            background-color: #4338ca;
+        }
+        
+        .send-button:disabled {
+            background-color: #94a3b8;
+            cursor: not-allowed;
+        }
+        
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.75rem 1rem;
+            background-color: white;
+            border-radius: 1rem;
+            border-bottom-left-radius: 0.25rem;
+            max-width: 75%;
+            align-self: flex-start;
+        }
+        
+        .typing-dot {
+            width: 0.5rem;
+            height: 0.5rem;
+            background-color: #94a3b8;
+            border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        
+        .typing-dot:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+        
+        .typing-dot:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+        
+        @keyframes typing {
+            0%, 80%, 100% {
+                transform: scale(0);
+            }
+            40% {
+                transform: scale(1);
+            }
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .scroll-indicator {
+            position: absolute;
+            bottom: 6rem;
+            right: 1rem;
+            background-color: rgba(79, 70, 229, 0.8);
+            color: white;
+            border-radius: 50%;
+            width: 2.5rem;
+            height: 2.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 10;
+        }
+        
+        .scroll-indicator.visible {
+            opacity: 1;
+        }
+
+        .error-message {
+            background-color: #fee2e2;
+            color: #b91c1c;
+            border-left: 4px solid #ef4444;
+            padding: 0.75rem 1rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+            margin: 0.5rem 0;
+            align-self: flex-start;
+            max-width: 75%;
+        }
+
+        .retry-button {
+            background-color: #4f46e5;
+            color: white;
+            border: none;
+            border-radius: 0.25rem;
+            padding: 0.25rem 0.75rem;
+            margin-top: 0.5rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+        }
+
+        .retry-button:hover {
+            background-color: #4338ca;
+        }
+        
+        /* Markdown样式 */
+        .markdown-content {
+            line-height: 1.5;
+        }
+        
+        .markdown-content p {
+            margin-bottom: 0.5rem;
+        }
+        
+        .markdown-content pre {
+            background-color: #f1f5f9;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin: 0.5rem 0;
+        }
+        
+        .markdown-content code {
+            font-family: 'Courier New', monospace;
+            background-color: #f1f5f9;
+            padding: 0.2rem 0.4rem;
+            border-radius: 0.25rem;
+        }
+        
+        .markdown-content pre code {
+            background-color: transparent;
+            padding: 0;
+        }
+        
+        .markdown-content ul, .markdown-content ol {
+            padding-left: 1.5rem;
+            margin: 0.5rem 0;
+        }
+        
+        .markdown-content li {
+            margin-bottom: 0.25rem;
+        }
+        
+        .markdown-content blockquote {
+            border-left: 4px solid #cbd5e1;
+            padding-left: 1rem;
+            margin: 0.5rem 0;
+            color: #64748b;
+        }
+        
+        .markdown-content h1, .markdown-content h2, .markdown-content h3 {
+            margin: 1rem 0 0.5rem 0;
+            font-weight: bold;
+        }
+        
+        .markdown-content h1 {
+            font-size: 1.5rem;
+        }
+        
+        .markdown-content h2 {
+            font-size: 1.25rem;
+        }
+        
+        .markdown-content h3 {
+            font-size: 1.1rem;
+        }
+        
+        .markdown-content a {
+            color: #4f46e5;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <h1 class="text-xl font-bold">扣子智能对话</h1>
+        </div>
+        
+        <div class="chat-messages" id="chatMessages">
+            <!-- 消息将在这里动态添加 -->
+        </div>
+        
+        <div class="input-container">
+            <textarea id="messageInput" class="message-input" placeholder="输入消息..." rows="1"></textarea>
+            <button id="sendButton" class="send-button">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+        
+        <div id="scrollIndicator" class="scroll-indicator">
+            <i class="fas fa-arrow-down"></i>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const chatMessages = document.getElementById('chatMessages');
+            const messageInput = document.getElementById('messageInput');
+            const sendButton = document.getElementById('sendButton');
+            const scrollIndicator = document.getElementById('scrollIndicator');
+            
+            // API配置
+            const API_URL = 'https://api.coze.cn/v3/chat';
+            const API_KEY = 'sat_Dv8zQfKML35KxnLHU9WZ6nG9yMjl2ugt2fFoE9Foe8ZGUoxNecl3VcarY6UBbLRg';
+            const BOT_ID = '7576599113358557194';
+            const USER_ID = generateUserId(); // 随机生成用户ID
+            
+            // 生成随机用户ID
+            function generateUserId() {
+                return 'user_' + Math.random().toString(36).substr(2, 9);
+            }
+            
+            // 存储当前对话的消息历史
+            let messageHistory = [];
+            // 当前正在处理的消息ID，用于重试功能
+            let currentRequestMessage = null;
+            
+            // 初始化时自动发送问候消息
+            initChat();
+            
+            // 初始化聊天
+            function initChat() {
+                // 添加欢迎消息
+                addBotMessage('您好！我是您的专属饮食规划助手，专门为您定制个性化的减重方案。为了给您提供最精准的饮食计划，请依次提供以下信息：\n\n' +
+                    '**您的身份是**：(例如：上班族、学生、健身爱好者等)\n\n' +
+                    '**身高**（CM）：(例如：165)\n\n' +
+                    '**当前体重**（KG）：(例如：65)\n\n' +
+                    '**目标体重**（KG）：(例如：60)\n\n' +
+                    '**计划周期是多久**：(请务必注明单位，例如：3 个月 或 10 周)\n\n' +
+                    '**您所在的城市**：(例如：北京)\n\n' +
+                    '**日常活动水平**：(请选择：无运动 / 轻度运动 / 重度健身)\n\n' +
+                    '**饮食预算**： (请选择：省钱 / 小资)\n\n' +
+                    '**是否接受轻食**：(请选择：是 / 否)\n\n' +
+                    '您可以复制以下模板，修改括号内的内容后直接发送给我：\n\n' +
+                    '```\n' +
+                    '身份：上班族\n' +
+                    '身高：165\n' +
+                    '当前体重：65\n' +
+                    '目标体重：60\n' +
+                    '计划周期：3 个月\n' +
+                    '所在城市：北京\n' +
+                    '活动水平：轻度运动\n' +
+                    '饮食预算：小资\n' +
+                    '是否接受沙拉：是\n' +
+                    '```');
+                
+                // 自动滚动到底部
+                scrollToBottom();
+            }
+            
+            // 添加用户消息
+            function addUserMessage(text) {
+                const messageElement = document.createElement('div');
+                messageElement.classList.add('message', 'user-message');
+                messageElement.textContent = text;
+                chatMessages.appendChild(messageElement);
+                
+                // 将消息添加到历史记录
+                messageHistory.push({
+                    role: 'user',
+                    content: text
+                });
+                
+                // 自动滚动到底部
+                scrollToBottom();
+            }
+            
+            // 添加机器人消息
+            function addBotMessage(text) {
+                const messageElement = document.createElement('div');
+                messageElement.classList.add('message', 'bot-message');
+                
+                // 使用Markdown渲染消息内容
+                messageElement.innerHTML = '<div class="markdown-content">' + marked.parse(text) + '</div>';
+                chatMessages.appendChild(messageElement);
+                
+                // 将消息添加到历史记录
+                messageHistory.push({
+                    role: 'assistant',
+                    content: text
+                });
+                
+                // 自动滚动到底部
+                scrollToBottom();
+            }
+            
+            // 显示"正在输入"状态
+            function showTypingIndicator() {
+                // 检查是否已存在typing indicator
+                if (document.getElementById('typingIndicator')) {
+                    return;
+                }
+                
+                const typingElement = document.createElement('div');
+                typingElement.id = 'typingIndicator';
+                typingElement.classList.add('typing-indicator');
+                
+                const dot1 = document.createElement('div');
+                dot1.classList.add('typing-dot');
+                
+                const dot2 = document.createElement('div');
+                dot2.classList.add('typing-dot');
+                
+                const dot3 = document.createElement('div');
+                dot3.classList.add('typing-dot');
+                
+                typingElement.appendChild(dot1);
+                typingElement.appendChild(dot2);
+                typingElement.appendChild(dot3);
+                
+                chatMessages.appendChild(typingElement);
+                
+                // 自动滚动到底部
+                scrollToBottom();
+            }
+            
+            // 隐藏"正在输入"状态
+            function hideTypingIndicator() {
+                const typingElement = document.getElementById('typingIndicator');
+                if (typingElement) {
+                    typingElement.remove();
+                }
+            }
+            
+            // 显示错误消息
+            function showErrorMessage(errorMessage, retryCallback) {
+                const errorElement = document.createElement('div');
+                errorElement.classList.add('error-message');
+                
+                const errorText = document.createElement('p');
+                errorText.textContent = errorMessage;
+                errorElement.appendChild(errorText);
+                
+                // 添加重试按钮
+                const retryButton = document.createElement('button');
+                retryButton.classList.add('retry-button');
+                retryButton.textContent = '重试';
+                retryButton.addEventListener('click', function() {
+                    errorElement.remove();
+                    retryCallback();
+                });
+                errorElement.appendChild(retryButton);
+                
+                chatMessages.appendChild(errorElement);
+                
+                // 自动滚动到底部
+                scrollToBottom();
+            }
+            
+            // 发送消息到API
+            function sendMessageToAPI(message) {
+                // 保存当前请求的消息，用于重试
+                currentRequestMessage = message;
+                
+                // 显示"正在输入"状态
+                showTypingIndicator();
+                
+                // 构建请求体
+                const requestBody = {
+                    bot_id: BOT_ID,
+                    user_id: USER_ID,
+                    stream: true,
+                    additional_messages: messageHistory
+                };
+                
+                // 发送请求
+                fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP错误! 状态码: ${response.status}`);
+                    }
+                    
+                    // 确保响应支持流式处理
+                    if (!response.body || !response.body.getReader) {
+                        throw new Error('服务器不支持流式响应');
+                    }
+                    
+                    // 隐藏"正在输入"状态
+                    hideTypingIndicator();
+                    
+                    // 创建机器人消息元素
+                    const botMessageElement = document.createElement('div');
+                    botMessageElement.classList.add('message', 'bot-message');
+                    chatMessages.appendChild(botMessageElement);
+                    
+                    // 处理流式响应
+                    processStream(response.body, botMessageElement);
+                })
+                .catch(error => {
+                    console.error('发送请求时出错:', error);
+                    hideTypingIndicator();
+                    
+                    // 显示错误消息并提供重试选项
+                    showErrorMessage(`抱歉，请求失败: ${error.message}`, function() {
+                        sendMessageToAPI(currentRequestMessage);
+                    });
+                });
+            }
+            
+            // 处理流式响应，严格按照扣子API文档要求
+            function processStream(readableStream, messageElement) {
+                const reader = readableStream.getReader();
+                const decoder = new TextDecoder();
+                let accumulatedContent = '';
+                
+                // 处理数据块的函数
+                function readChunk() {
+                    reader.read().then(({ done, value }) => {
+                        // 如果流已结束
+                        if (done) {
+                            // 完成接收，保存消息到历史记录
+                            if (accumulatedContent.trim()) {
+                                messageHistory.push({
+                                    role: 'assistant',
+                                    content: accumulatedContent
+                                });
+                            }
+                            
+                            // 重置当前请求消息
+                            currentRequestMessage = null;
+                            
+                            // 自动滚动到底部
+                            scrollToBottom();
+                            
+                            return;
+                        }
+                        
+                        // 解码接收到的数据
+                        const chunk = decoder.decode(value, { stream: true });
+                        
+                        // 分割数据，处理每一行
+                        const lines = chunk.split('\n');
+                        
+                        // 处理每一行
+                        for (const line of lines) {
+                            const trimmedLine = line.trim();
+                            
+                            // 忽略空行
+                            if (trimmedLine === '') {
+                                continue;
+                            }
+                            if (trimmedLine.startsWith('event:')) {
+                                const eventContent = trimmedLine.substring('event:'.length).trim();
+
+                                if (!(eventContent === 'conversation.message.delta' || eventContent === 'conversation.message.completed')) {
+
+                                    continue ;
+                                }
+
+                            }
+                            // 仅处理以"data:"开头的行
+                            if (trimmedLine.startsWith('data:')) {
+                                const dataContent = trimmedLine.substring('data:'.length).trim();
+                                
+                                try {
+                                    // 解析JSON数据
+                                    const data = JSON.parse(dataContent);
+                                    console.log('data:', data)
+                                    if (data.content && (data.type==="answer")) {
+
+                                        accumulatedContent += data.content;
+                                        // 使用Markdown渲染消息内容
+                                        messageElement.innerHTML = '<div class="markdown-content">' + marked.parse(accumulatedContent) + '</div>';
+
+                                        // 自动滚动到底部
+                                        scrollToBottom();
+                                    }
+                                    // 忽略其他事件类型
+                                } catch (e) {
+                                    console.warn('解析数据时出错:', e);
+                                }
+                            }
+                        }
+                        
+                        // 继续读取下一个数据块
+                        readChunk();
+                    }).catch(error => {
+                        console.error('读取流数据时出错:', error);
+                        
+                        // 显示错误消息并提供重试选项
+                        showErrorMessage(`抱歉，接收响应时出错: ${error.message}`, function() {
+                            // 移除不完整的消息
+                            messageElement.remove();
+                            // 重新发送请求
+                            sendMessageToAPI(currentRequestMessage);
+                        });
+                    });
+                }
+                
+                // 开始读取第一个数据块
+                readChunk();
+            }
+            
+            // 自动滚动到底部
+            function scrollToBottom() {
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+            
+            // 发送消息
+            function sendMessage() {
+                const message = messageInput.value.trim();
+                
+                if (message) {
+                    // 添加用户消息到界面
+                    addUserMessage(message);
+                    
+                    // 清空输入框
+                    messageInput.value = '';
+                    
+                    // 重置文本框高度
+                    adjustTextareaHeight();
+                    
+                    // 发送消息到API
+                    sendMessageToAPI(message);
+                }
+            }
+            
+            // 调整文本框高度
+            function adjustTextareaHeight() {
+                messageInput.style.height = 'auto';
+                messageInput.style.height = (messageInput.scrollHeight) + 'px';
+                
+                // 限制最大高度
+                if (messageInput.scrollHeight > 100) {
+                    messageInput.style.height = '100px';
+                    messageInput.style.overflowY = 'auto';
+                } else {
+                    messageInput.style.overflowY = 'hidden';
+                }
+            }
+            
+            // 检查是否需要显示滚动指示器
+            function checkScrollIndicator() {
+                const isScrolledUp = chatMessages.scrollTop < chatMessages.scrollHeight - chatMessages.clientHeight - 50;
+                
+                if (isScrolledUp) {
+                    scrollIndicator.classList.add('visible');
+                } else {
+                    scrollIndicator.classList.remove('visible');
+                }
+            }
+            
+            // 事件监听器
+            sendButton.addEventListener('click', sendMessage);
+            
+            messageInput.addEventListener('keydown', function(event) {
+                // 按下Enter键发送消息，按下Shift+Enter键换行
+                if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    sendMessage();
+                }
+            });
+            
+            messageInput.addEventListener('input', adjustTextareaHeight);
+            
+            chatMessages.addEventListener('scroll', checkScrollIndicator);
+            
+            scrollIndicator.addEventListener('click', function() {
+                scrollToBottom();
+                this.classList.remove('visible');
+            });
+            
+            // 初始化文本框高度
+            adjustTextareaHeight();
+        });
+    </script>
+</body>
+</html>
